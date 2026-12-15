@@ -27,7 +27,9 @@ const NEEDS_QUOTES = /[",\n\r]/;
 // CSV field: quote exactly when it holds a comma, quote, LF or CR,
 // doubling inner quotes. Nothing else is ever quoted.
 function esc(s) {
-  if (!NEEDS_QUOTES.test(s)) return s;
+  // Empty strings are common (and never need quoting), so skip the
+  // regex scan for them entirely.
+  if (s === '' || !NEEDS_QUOTES.test(s)) return s;
   return '"' + (s.includes('"') ? s.replaceAll('"', '""') : s) + '"';
 }
 
@@ -137,9 +139,13 @@ if (dense && count > 0) {
 if (dense) {
   const line = new Array(ncols);
   for (let r = 0; r < rows.length; r++) {
-    for (let i = starts[r]; i < starts[r + 1]; i++) line[pos[ids[i]]] = vals[i];
+    // Cache the row bounds once: both the fill and the clear pass
+    // below walk exactly this half-open cell range.
+    const a = starts[r];
+    const b = starts[r + 1];
+    for (let i = a; i < b; i++) line[pos[ids[i]]] = vals[i];
     parts[r + 1] = line.join(','); // holes join as empty cells
-    for (let i = starts[r]; i < starts[r + 1]; i++) line[pos[ids[i]]] = undefined;
+    for (let i = a; i < b; i++) line[pos[ids[i]]] = undefined;
   }
 } else {
   const commas = ['']; // commas[k] is a run of k commas, built lazily
